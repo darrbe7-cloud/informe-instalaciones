@@ -567,6 +567,32 @@ async function eliminarInformePendiente(id) {
   });
 }
 
+// Pide permiso para mandar notificaciones del sistema (las que aparecen
+// aunque la app no esté al frente), para avisar bien visible cuando un
+// informe pendiente se termina mandando solo. Es opcional: si no se da el
+// permiso, o el navegador no lo soporta, el aviso en pantalla (el cartelito
+// de siempre) sigue funcionando igual; esto es un refuerzo, no un reemplazo.
+function pedirPermisoAvisos() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission === "default") {
+    Notification.requestPermission();
+  }
+}
+
+function avisarInformeEnviado(resumen) {
+  if (!("Notification" in window) || Notification.permission !== "granted") return;
+  try {
+    new Notification("✅ Informe enviado", {
+      body: `Se envió automáticamente: ${resumen}`,
+      tag: "informe-enviado", // agrupa avisos seguidos en vez de apilarlos
+    });
+  } catch (err) {
+    // Algunos navegadores no dejan crear notificaciones en ciertos
+    // contextos (por ejemplo, sin service worker activo todavía): no pasa
+    // nada, el técnico igual ve el aviso en pantalla.
+  }
+}
+
 async function actualizarPanelPendientes() {
   const panel = document.getElementById("pendientes-panel");
   if (!panel) return;
@@ -587,6 +613,12 @@ async function actualizarPanelPendientes() {
 
   registros.sort((a, b) => a.creado - b.creado);
   const sinEnviar = registros.filter((r) => r.estado === "pendiente").length;
+
+  const avisosPermitidos = "Notification" in window && Notification.permission === "granted";
+  const filaAvisos =
+    "Notification" in window && Notification.permission === "default"
+      ? `<button type="button" class="btn-agregar-foto" id="btn-activar-avisos" style="margin-top:10px;">🔔 Avisarme con una notificación cuando se envíen solos</button>`
+      : "";
 
   const filas = registros
     .map((registro) => {
@@ -628,6 +660,7 @@ async function actualizarPanelPendientes() {
     <p class="hint">Se guardaron en este celular porque no había conexión al generarlos. Se mandan solos apenas haya señal; no hace falta volver a sacar las fotos.</p>
     ${filas}
     <button type="button" class="btn-agregar-foto" id="btn-reintentar-pendientes" style="margin-top:10px;">🔄 Reintentar ahora</button>
+    ${filaAvisos}
   `;
   panel.style.display = "block";
 
@@ -662,6 +695,14 @@ async function actualizarPanelPendientes() {
   if (btnReintentar) {
     btnReintentar.addEventListener("click", () => reintentarPendientes());
   }
+
+  const btnActivarAvisos = document.getElementById("btn-activar-avisos");
+  if (btnActivarAvisos) {
+    btnActivarAvisos.addEventListener("click", () => {
+      pedirPermisoAvisos();
+      setTimeout(() => actualizarPanelPendientes(), 500); // refresca el panel para ocultar el botón si ya se concedió
+    });
+  }
 }
 
 let reintentandoPendientes = false;
@@ -695,6 +736,9 @@ async function reintentarPendientes() {
           emailDestino: resultado.emailDestino,
         });
         enviadosAhora += 1;
+        // Aviso bien visible (notificación del sistema, si el técnico la
+        // activó) de que ESTE informe puntual ya se mandó solo.
+        avisarInformeEnviado(registro.resumen);
       } catch (err) {
         if (err && err.esErrorDeRed) {
           // Todavía sin señal: se deja pendiente y se prueba de nuevo más
