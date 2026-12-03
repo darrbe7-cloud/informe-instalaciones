@@ -59,9 +59,10 @@ app.config["MAX_CONTENT_LENGTH"] = 35 * 1024 * 1024  # 35 MB por envío (hasta M
 # --- Envío automático de correo con cada informe generado ------------------
 # El servidor manda SIEMPRE una copia del PDF a EMAIL_DESTINO_FIJO, usando la
 # cuenta EMAIL_ADDRESS/EMAIL_PASSWORD (contraseña de aplicación, no la
-# contraseña normal). Si además el técnico cargó un "correo adicional" en su
-# configuración guardada en el celular, también se le manda copia a esa
-# dirección. Ver .env.example para la lista completa de variables.
+# contraseña normal). Si además el técnico cargó uno o varios "correos
+# adicionales" en su configuración guardada en el celular, también se les
+# manda copia a esas direcciones. Ver .env.example para la lista completa de
+# variables.
 EMAIL_ADDRESS = os.environ.get("EMAIL_ADDRESS", "").strip()
 EMAIL_PASSWORD = os.environ.get("EMAIL_PASSWORD", "").strip()
 SMTP_SERVER = os.environ.get("SMTP_SERVER", "smtp.gmail.com").strip()
@@ -87,6 +88,19 @@ def correo_valido(correo):
     return bool(_EMAIL_REGEX.match(correo or ""))
 
 
+def parsear_correos_adicionales(texto):
+    """Separa el campo "correo adicional" en una lista de direcciones.
+
+    El técnico puede cargar uno o varios correos separados por coma (o punto
+    y coma) en el mismo campo, por ejemplo:
+    "juan@tuves.com, maria@tuves.com". Devuelve (correos_validos, correos_invalidos).
+    """
+    partes = [p.strip() for p in re.split(r"[,;]", texto or "") if p.strip()]
+    validos = [p for p in partes if correo_valido(p)]
+    invalidos = [p for p in partes if not correo_valido(p)]
+    return validos, invalidos
+
+
 _TRADUCTOR_SIN_TILDES = str.maketrans("áéíóúÁÉÍÓÚñÑ", "aeiouAEIOUnN")
 
 
@@ -103,19 +117,6 @@ def nombre_archivo_desde_texto(texto, sufijo=""):
     if sufijo:
         limpio = f"{limpio}_{sufijo}"
     return f"{limpio}.pdf"
-
-
-def parsear_correos_adicionales(texto):
-    """Separa el campo "correo adicional" en una lista de direcciones.
-
-    El técnico puede cargar uno o varios correos separados por coma (o punto
-    y coma) en el mismo campo, por ejemplo:
-    "juan@tuves.com, maria@tuves.com". Devuelve (correos_validos, correos_invalidos).
-    """
-    partes = [p.strip() for p in re.split(r"[,;]", texto or "") if p.strip()]
-    validos = [p for p in partes if correo_valido(p)]
-    invalidos = [p for p in partes if not correo_valido(p)]
-    return validos, invalidos
 
 
 def enviar_correo_informe(pdf_bytes, nombre_pdf, destinatarios, asunto, cuerpo_texto):
