@@ -1,59 +1,49 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es-CL">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
   <title>Informe de Auditoría</title>
-  <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}" />
-  <link rel="icon" href="{{ url_for('static', filename='icon-192.png') }}" />
-  <link rel="apple-touch-icon" href="{{ url_for('static', filename='icon-192.png') }}" />
   <meta name="theme-color" content="#1f6feb" />
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <meta name="description" content="App para generar informes fotográficos de auditoría de instalaciones." />
+
+  <link rel="manifest" href="/static/manifest.json" />
+  <link rel="apple-touch-icon" href="/static/icon-192.png" />
+  <link rel="icon" href="/static/icon-192.png" />
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header class="app-header">
-    <h1>Informe de Auditoría</h1>
-    <p class="subtitle">Completá los datos del cliente, sacá hasta 10 fotos de la auditoría y compartí el PDF al instante desde tu celular</p>
-    <button type="button" id="btn-abrir-config" class="btn-config-link">⚙️ Mis datos (empresa y técnico)</button>
+  <header class="encabezado-app">
+    <h1>📋 Informe de Auditoría</h1>
+    <button type="button" class="btn-config-link" id="btn-abrir-config">⚙️ Mis datos</button>
   </header>
 
   <main>
-    {% with messages = get_flashed_messages(with_categories=true) %}
-      {% if messages %}
-        <div class="flash-container">
-          {% for categoria, mensaje in messages %}
-            <div class="flash flash-{{ categoria }}">{{ mensaje }}</div>
-          {% endfor %}
-        </div>
-      {% endif %}
-    {% endwith %}
+    <p class="subtitulo-app">
+      Completá los datos del cliente, sacá hasta {{ max_fotos }} fotos de la auditoría (con su descripción) y generá
+      el PDF para compartirlo por WhatsApp, Telegram, Gmail o la app que prefieras. Además, siempre se manda
+      automáticamente una copia por correo.
+    </p>
 
-    <!-- Se muestra solo (vía JS) cuando hay informes guardados en este
-         celular porque se generaron sin conexión a internet, o que ya se
-         enviaron automáticamente y quedan disponibles para compartir por
-         WhatsApp/Telegram. Ver "Informes pendientes" en app.js. -->
     <section class="card" id="pendientes-panel" style="display:none"></section>
 
-    <form action="{{ url_for('generar_pdf_endpoint') }}" method="POST" enctype="multipart/form-data" id="form-informe">
-
-      <!-- Estos 4 campos se completan solos con los datos guardados en
-           "⚙️ Mis datos" (ver modal más abajo), para no tener que escribirlos
-           en cada auditoría. -->
+    <form id="form-informe" autocomplete="off">
+      <!-- Datos del técnico/empresa: se completan una sola vez desde "⚙️ Mis datos"
+           y quedan guardados en este celular (ver localStorage en app.js). -->
       <input type="hidden" id="tecnico" name="tecnico" />
       <input type="hidden" id="empresa" name="empresa" />
       <input type="hidden" id="rut_tecnico" name="rut_tecnico" />
       <input type="hidden" id="correo_adicional" name="correo_adicional" />
 
-      <!-- La app intenta obtener la ubicación GPS sola al abrir el
-           formulario (ver inicializarUbicacion en app.js). Es automática y
-           opcional: si no se logra, estos campos quedan vacíos y el
-           informe se genera igual, sin ubicación. -->
+      <!-- Ubicación GPS: se completa sola, en segundo plano, apenas se abre la
+           página (ver inicializarUbicacion en app.js). Nunca frena el envío. -->
       <input type="hidden" id="ubicacion_lat" name="ubicacion_lat" />
       <input type="hidden" id="ubicacion_lng" name="ubicacion_lng" />
 
       <section class="card">
-        <h2>Tipo de actividad</h2>
-        <label for="tipo_actividad">Seleccioná el tipo de actividad (obligatorio)</label>
+        <h2>Datos de la actividad</h2>
+
+        <label for="tipo_actividad">Tipo de actividad</label>
         <select id="tipo_actividad" name="tipo_actividad" required>
           <option value="">Selecciona el tipo de actividad</option>
           <option value="Instalación">Instalación</option>
@@ -67,16 +57,16 @@
 
       <section class="card">
         <h2>Datos del cliente</h2>
-        <p class="hint" id="ubicacion-estado">📍 Buscando tu ubicación para incluirla en el informe…</p>
-        <label for="cliente">Nombre del cliente</label>
-        <input type="text" id="cliente" name="cliente" placeholder="Nombre y apellido del cliente" />
 
-        <label for="rut_cliente">RUT del cliente (obligatorio)</label>
-        <input type="text" id="rut_cliente" name="rut_cliente" placeholder="Ej: 12.345.678-5" inputmode="text" required />
-        <span id="rut-error" class="field-error" style="display:none">El RUT no es válido, revisá el dígito verificador.</span>
+        <label for="cliente">Nombre del cliente</label>
+        <input type="text" id="cliente" name="cliente" placeholder="Ej: Juan Pérez" />
+
+        <label for="rut_cliente">RUT del cliente</label>
+        <input type="text" id="rut_cliente" name="rut_cliente" placeholder="Ej: 12.345.678-5" required />
+        <span class="error-msg" id="rut-error" style="display:none">El RUT no es válido. Revisá el dígito verificador.</span>
 
         <label for="direccion">Dirección</label>
-        <input type="text" id="direccion" name="direccion" placeholder="Calle, número, depto/casa" />
+        <input type="text" id="direccion" name="direccion" placeholder="Calle y número" />
 
         <label for="region">Región</label>
         <select id="region" name="region">
@@ -87,61 +77,69 @@
         <select id="comuna" name="comuna" disabled>
           <option value="">Selecciona primero una región</option>
         </select>
+
+        <p class="hint" id="ubicacion-estado">📍 Buscando tu ubicación...</p>
       </section>
 
       <section class="card">
         <h2>Fotos de la auditoría</h2>
-        <p class="hint">Agregá hasta {{ max_fotos }} fotos. Se toman con la cámara en el momento (no se pueden elegir de la galería) y cada una necesita una breve glosa que indique a qué corresponde (ej: "Antena en el techo", "TV living", "Cableado exterior").</p>
+        <p class="hint" id="fotos-contador">1 de {{ max_fotos }} fotos agregadas</p>
 
         <div id="fotos-container"></div>
 
-        <button type="button" id="btn-agregar-foto" class="btn-agregar-foto">+ Agregar foto</button>
-        <p class="hint" id="fotos-contador">0 de {{ max_fotos }} fotos agregadas</p>
+        <button type="button" class="btn-agregar-foto" id="btn-agregar-foto">+ Agregar foto</button>
       </section>
 
       <section class="card">
         <h2>Informe final de la auditoría</h2>
-        <p class="hint">Redactá un resumen breve para cerrar la auditoría: estado general de la instalación, recomendaciones, pendientes, etc.</p>
-        <textarea name="observacion" rows="4" placeholder="Escribí el informe final para cerrar la auditoría (opcional)"></textarea>
+        <label for="observacion">Observaciones / informe final</label>
+        <textarea id="observacion" name="observacion" rows="5" placeholder="Describí cómo quedó la instalación, cualquier detalle relevante, pendientes, etc."></textarea>
       </section>
 
-      <button type="submit" class="btn-enviar" id="btn-enviar">Generar PDF y compartir</button>
+      <button type="submit" class="btn-principal" id="btn-enviar">Generar PDF y compartir</button>
     </form>
   </main>
 
-  <div id="camera-modal" class="camera-modal">
-    <div id="camera-titulo" class="camera-header"></div>
-    <video id="camera-video" autoplay playsinline></video>
-    <canvas id="camera-canvas" style="display:none"></canvas>
-    <div class="camera-controls">
-      <button type="button" id="camera-cancel" class="camera-btn camera-btn-secondary">Cancelar</button>
-      <button type="button" id="camera-capture" class="camera-btn camera-btn-primary">📷 Capturar</button>
+  <!-- Modal: cámara en vivo ------------------------------------------------ -->
+  <div class="camera-modal" id="camera-modal" style="display:none">
+    <div class="camera-modal-content">
+      <p class="camera-titulo" id="camera-titulo"></p>
+      <video id="camera-video" autoplay playsinline></video>
+      <canvas id="camera-canvas" style="display:none"></canvas>
+      <div class="camera-botones">
+        <button type="button" class="btn-secundario" id="camera-cancel">Cancelar</button>
+        <button type="button" class="btn-principal" id="camera-capture">📸 Capturar</button>
+      </div>
     </div>
   </div>
 
-  <div id="config-modal" class="config-modal">
+  <!-- Modal: configuración (datos del técnico/empresa) --------------------- -->
+  <div class="config-modal" id="config-modal" style="display:none">
     <div class="config-modal-content">
-      <h2>Tus datos</h2>
-      <p class="hint">Completá esto una sola vez: queda guardado en este celular y se va a usar automáticamente en cada auditoría, sin tener que volver a escribirlo. Podés cambiarlo cuando quieras tocando "⚙️ Mis datos".</p>
+      <h2>⚙️ Mis datos</h2>
+      <p class="hint">Se guardan en este celular: no hace falta completarlos de nuevo la próxima vez.</p>
 
-      <label for="config_empresa">Nombre de la empresa</label>
+      <label for="config_empresa">Empresa</label>
       <input type="text" id="config_empresa" placeholder="Ej: Empresa contratista" />
 
       <label for="config_tecnico">Nombre del técnico</label>
-      <input type="text" id="config_tecnico" placeholder="Tu nombre y apellido" />
+      <input type="text" id="config_tecnico" placeholder="Ej: Juan Pérez" />
 
       <label for="config_rut_tecnico">RUT del técnico</label>
       <input type="text" id="config_rut_tecnico" placeholder="Ej: 12.345.678-5" />
-      <span id="config-rut-error" class="field-error" style="display:none">El RUT no es válido, revisá el dígito verificador.</span>
+      <span class="error-msg" id="config-rut-error" style="display:none">El RUT no es válido. Revisá el dígito verificador.</span>
 
       <label for="config_correo_adicional">Correo(s) adicionales para recibir copia (opcional)</label>
-      <input type="text" id="config_correo_adicional" placeholder="correo@ejemplo.com, otro@ejemplo.com" />
-      <p class="hint">Además de enviarse siempre a auditoriastuves@tuves.com, si completás esto también se le manda copia a estas direcciones. Podés escribir más de un correo separándolos con una coma.</p>
+      <input type="text" id="config_correo_adicional" placeholder="Ej: juan@tuves.com, maria@tuves.com" />
+      <p class="hint">Si querés cargar más de un correo, separalos con una coma.</p>
 
-      <button type="button" id="btn-guardar-config" class="btn-enviar" style="margin-top:16px;">Guardar</button>
+      <div class="config-botones">
+        <button type="button" class="btn-secundario" id="btn-cerrar-config" onclick="document.getElementById('config-modal').style.display='none'">Cerrar</button>
+        <button type="button" class="btn-principal" id="btn-guardar-config">Guardar</button>
+      </div>
     </div>
   </div>
 
-  <script src="{{ url_for('static', filename='app.js') }}"></script>
+  <script src="/static/app.js"></script>
 </body>
 </html>
