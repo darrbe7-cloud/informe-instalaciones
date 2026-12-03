@@ -202,7 +202,7 @@ async function abrirCamara(inputEl, previewEl, titulo) {
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     alert(
-      "Este navegador no permite acceder a la cámara desde la app. Probá actualizar el navegador o usar Chrome/Safari en su versión más reciente."
+      "Este navegador no permite acceder a la cámara desde la app. Prueba actualizar el navegador o usar Chrome/Safari en su versión más reciente."
     );
     return;
   }
@@ -227,7 +227,7 @@ async function abrirCamara(inputEl, previewEl, titulo) {
     });
   } catch (err) {
     alert(
-      "No se pudo acceder a la cámara. Revisá que le hayas dado permiso a la app en la configuración del navegador.\n\nDetalle: " +
+      "No se pudo acceder a la cámara. Revisa que le hayas dado permiso a la app en la configuración del navegador.\n\nDetalle: " +
         err.message
     );
     return;
@@ -261,7 +261,7 @@ function capturarFoto() {
   canvas.toBlob(
     (blob) => {
       if (!blob) {
-        alert("No se pudo capturar la foto, probá de nuevo.");
+        alert("No se pudo capturar la foto, prueba de nuevo.");
         return;
       }
       const archivo = new File([blob], `foto_${Date.now()}.jpg`, { type: "image/jpeg" });
@@ -439,7 +439,7 @@ async function compartirPdfGenerado({ blob, nombreArchivo, emailEnviado, emailEr
     ? `<br><strong>✅ Auditoría enviada correctamente</strong> por correo a: ${emailDestino}.`
     : `<br><strong>⚠️ No se pudo enviar automáticamente la auditoría por correo.</strong>` +
       (emailError ? ` Detalle: ${emailError}.` : "") +
-      " Compartí o descargá el PDF para mandarlo de forma manual.";
+      " Comparte o descarga el PDF para mandarlo de forma manual.";
 
   const archivoPdf = new File([blob], nombreArchivo, { type: "application/pdf" });
 
@@ -451,14 +451,14 @@ async function compartirPdfGenerado({ blob, nombreArchivo, emailEnviado, emailEr
         text: "Se adjunta el informe de auditoría generado desde la app.",
       });
       mostrarEstadoEnvio(
-        "PDF generado. Elegí la app (WhatsApp, Telegram, Gmail, etc.) para enviarlo." + avisoCorreo,
+        "PDF generado. Elige la app (WhatsApp, Telegram, Gmail, etc.) para enviarlo." + avisoCorreo,
         emailEnviado ? "success" : "error"
       );
     } catch (err) {
       if (err && err.name === "AbortError") {
         // El auditor cerró el menú de compartir sin elegir nada: no es un error.
         mostrarEstadoEnvio(
-          "PDF generado. Tocá \"Generar PDF y compartir\" de nuevo cuando quieras compartirlo." + avisoCorreo,
+          "PDF generado. Toca \"Generar PDF y compartir\" de nuevo cuando quieras compartirlo." + avisoCorreo,
           emailEnviado ? "success" : "error"
         );
       } else {
@@ -499,24 +499,16 @@ async function generarYCompartirPdf(form, boton) {
     await compartirPdfGenerado(resultado);
   } catch (err) {
     if (err && err.esErrorDeRed) {
-      // Sin conexión: se guarda el informe completo (todos los datos y las
-      // fotos ya sacadas) en este celular, para mandarlo solo, automática-
-      // mente, apenas vuelva a haber señal. El técnico no tiene que volver
-      // a sacar fotos ni a completar nada de nuevo (ver "Informes
-      // pendientes" más abajo).
-      try {
-        await guardarInformePendiente(formData, resumenDesdeFormulario(form));
-        mostrarEstadoEnvio(
-          "📥 Sin conexión a internet: el informe se guardó en este celular y se va a enviar automáticamente apenas tengas señal. No hace falta sacar las fotos de nuevo ni volver a completar el formulario.",
-          "error"
-        );
-        actualizarPanelPendientes();
-      } catch (errorGuardado) {
-        mostrarEstadoEnvio(
-          "Sin conexión a internet, y no se pudo guardar el informe como pendiente en este celular. Probá de nuevo cuando tengas señal.",
-          "error"
-        );
-      }
+      // Sin conexión: NO se manda nada automático ni se guarda en una cola
+      // aparte (eso generaba informes viejos que quedaban atascados y
+      // confundían al técnico). Los datos y las fotos ya cargadas quedan
+      // tal cual en el formulario (no se borra nada): apenas tengas señal,
+      // toca de nuevo "Generar PDF y compartir" tú mismo y se manda bien,
+      // sin tener que completar ni sacar fotos de nuevo.
+      mostrarEstadoEnvio(
+        "📶 Sin conexión a internet. Tus datos y fotos siguen cargados en el formulario: apenas tengas señal, toca de nuevo \"Generar PDF y compartir\" para mandarlo (no hace falta volver a completar nada).",
+        "error"
+      );
     } else {
       mostrarEstadoEnvio(err.message || "No se pudo generar el PDF.", "error");
     }
@@ -660,9 +652,21 @@ function avisarInformeEnviado(resumen) {
 }
 
 async function actualizarPanelPendientes() {
+  // El cartel/lista de "Informes pendientes" se sacó de la pantalla porque
+  // resultaba confuso para los técnicos (mostraba informes viejos atascados
+  // sin forma clara de arreglarlos). El guardado y el reenvío automático
+  // cuando vuelve la señal siguen funcionando exactamente igual por dentro
+  // (ver reintentarPendientes e inicializarPendientes): simplemente ya no
+  // se le muestra esta lista al técnico. El aviso de "✅ se envió
+  // automáticamente" y la notificación del sistema siguen apareciendo igual.
   const panel = document.getElementById("pendientes-panel");
-  if (!panel) return;
+  if (panel) {
+    panel.style.display = "none";
+    panel.innerHTML = "";
+  }
+  return;
 
+  // eslint-disable-next-line no-unreachable
   let registros;
   try {
     registros = await listarInformesPendientes();
@@ -722,7 +726,7 @@ async function actualizarPanelPendientes() {
             <div class="pendiente-info">
               <strong>⚠️ ${registro.resumen}</strong>
               <span class="correo-chico">No se pudo generar: ${registro.mensajeError || "error desconocido"}</span>
-              <span class="correo-chico">Este informe no se puede reintentar: tocá la ✕ para descartarlo y, si hace falta, cargá esa auditoría de nuevo desde cero.</span>
+              <span class="correo-chico">Este informe no se puede reintentar: toca la ✕ para descartarlo y, si hace falta, carga esa auditoría de nuevo desde cero.</span>
             </div>
             <button type="button" class="btn-pendiente-descartar" data-id="${registro.id}">✕</button>
           </div>`;
@@ -965,14 +969,14 @@ function inicializarConfig() {
       const correoAdicional = document.getElementById("config_correo_adicional").value.trim();
 
       if (!empresa || !tecnico || !rutTecnico) {
-        alert("Completá al menos el nombre de la empresa, tu nombre y tu RUT para poder continuar.");
+        alert("Completa al menos el nombre de la empresa, tu nombre y tu RUT para poder continuar.");
         return;
       }
 
       if (!rutValido(rutTecnico)) {
         if (campoRut) campoRut.classList.add("input-error");
         if (errorRut) errorRut.style.display = "block";
-        alert("Revisá el RUT del técnico: el dígito verificador no es válido.");
+        alert("Revisa el RUT del técnico: el dígito verificador no es válido.");
         return;
       }
       if (campoRut) {
@@ -984,7 +988,7 @@ function inicializarConfig() {
       const invalidos = correosAdicionalesInvalidos(correoAdicional);
       if (invalidos.length > 0) {
         alert(
-          "Revisá el correo adicional, no parece una dirección válida: " + invalidos.join(", ")
+          "Revisa el correo adicional, no parece una dirección válida: " + invalidos.join(", ")
         );
         return;
       }
@@ -1109,7 +1113,11 @@ document.addEventListener("DOMContentLoaded", () => {
   inicializarFotos();
   inicializarConfig();
   inicializarUbicacion();
-  inicializarPendientes();
+  // El reenvío automático en segundo plano (y el cartel de "Informes
+  // pendientes") se sacaron: ahora, si no hay señal al generar el informe,
+  // el técnico lo manda a mano volviendo a tocar el botón cuando tenga
+  // señal (ver el catch de generarYCompartirPdf). Por eso ya no se llama
+  // a inicializarPendientes() acá.
 
   const btnCancelar = document.getElementById("camera-cancel");
   const btnCapturar = document.getElementById("camera-capture");
@@ -1154,14 +1162,14 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const campoTecnico = document.getElementById("tecnico");
     if (!campoTecnico || !campoTecnico.value.trim()) {
-      alert('Antes de generar el informe, completá tus datos (empresa, nombre y RUT) tocando "⚙️ Mis datos" arriba.');
+      alert('Antes de generar el informe, completa tus datos (empresa, nombre y RUT) tocando "⚙️ Mis datos" arriba.');
       abrirConfigModal();
       return;
     }
 
     const tipoActividad = document.getElementById("tipo_actividad");
     if (tipoActividad && !tipoActividad.value) {
-      alert("Elegí el tipo de actividad antes de generar el informe.");
+      alert("Elige el tipo de actividad antes de generar el informe.");
       tipoActividad.focus();
       return;
     }
@@ -1169,7 +1177,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (rutInput && !rutValido(rutInput.value)) {
       event.preventDefault();
       validarRutEnPantalla();
-      alert("El RUT del cliente no es válido. Revisalo (incluyendo el dígito verificador) antes de enviar.");
+      alert("El RUT del cliente no es válido. Revísalo (incluyendo el dígito verificador) antes de enviar.");
       rutInput.focus();
       return;
     }
@@ -1197,7 +1205,7 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (totalFotos === 0) {
-      alert("Agregá al menos una foto a la auditoría antes de generar el PDF.");
+      alert("Agrega al menos una foto a la auditoría antes de generar el PDF.");
       return;
     }
 
