@@ -178,6 +178,31 @@ def rut_valido(rut):
     return _calcular_dv_rut(cuerpo) == dv
 
 
+def formatear_rut(rut):
+    """Devuelve el RUT con el formato chileno de siempre (puntos + guión),
+    sin importar cómo lo haya escrito el técnico (con o sin puntos, con o
+    sin guión, con espacios, etc.). Así, el PDF, el correo y el nombre del
+    archivo siempre muestran el mismo formato prolijo, aunque en el celular
+    se haya tipeado distinto (por ejemplo "135532371" en vez de
+    "13.553.237-1"). Si el valor no alcanza a tener cuerpo + dígito
+    verificador, se devuelve tal cual venía (no hay nada que formatear).
+    """
+    limpio = _limpiar_rut(rut)
+    if len(limpio) < 2:
+        return rut or ""
+    cuerpo, dv = limpio[:-1], limpio[-1]
+    if not cuerpo.isdigit():
+        return rut or ""
+
+    cuerpo_con_puntos = ""
+    for posicion, digito in enumerate(reversed(cuerpo)):
+        if posicion > 0 and posicion % 3 == 0:
+            cuerpo_con_puntos = "." + cuerpo_con_puntos
+        cuerpo_con_puntos = digito + cuerpo_con_puntos
+
+    return f"{cuerpo_con_puntos}-{dv}"
+
+
 @app.route("/.well-known/assetlinks.json", methods=["GET"])
 def assetlinks():
     """
@@ -530,6 +555,12 @@ def generar_pdf_endpoint():
             }
         ), 400
 
+    # Se guarda ya formateado (con puntos y guión) de acá en adelante, sin
+    # importar cómo lo haya tipeado el técnico (con o sin guión, con o sin
+    # puntos): así el PDF, el correo y el nombre del archivo siempre
+    # muestran el RUT prolijo y parejo.
+    rut_cliente = formatear_rut(rut_cliente)
+
     if not tipo_actividad:
         return jsonify({"error": "Tenés que elegir el tipo de actividad."}), 400
 
@@ -543,6 +574,9 @@ def generar_pdf_endpoint():
                 'Tocá "⚙️ Mis datos" arriba y revisalo.'
             }
         ), 400
+
+    if rut_tecnico:
+        rut_tecnico = formatear_rut(rut_tecnico)
 
     correos_adicionales, correos_adicionales_invalidos = parsear_correos_adicionales(correo_adicional)
     if correos_adicionales_invalidos:
