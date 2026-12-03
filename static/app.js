@@ -298,8 +298,74 @@ function mostrarEstadoEnvio(mensaje, tipo) {
     const main = document.querySelector("main");
     if (main) main.insertBefore(contenedor, main.firstChild);
   }
-  contenedor.innerHTML = `<div class="flash flash-${tipo}">${mensaje}</div>`;
+  // Además del mensaje, siempre se deja un botón bien visible para arrancar
+  // la próxima auditoría. Antes, una vez generado (o compartido) el informe,
+  // no quedaba ninguna indicación de cómo empezar uno nuevo: el formulario
+  // seguía con los datos y las fotos de la auditoría recién hecha.
+  contenedor.innerHTML = `
+    <div class="flash flash-${tipo}">${mensaje}</div>
+    <button type="button" class="btn-principal btn-nueva-auditoria" id="btn-nueva-auditoria">➕ Cargar una nueva auditoría</button>
+  `;
+  const btnNuevaAuditoria = document.getElementById("btn-nueva-auditoria");
+  if (btnNuevaAuditoria) {
+    btnNuevaAuditoria.addEventListener("click", reiniciarFormularioAuditoria);
+  }
   contenedor.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// Limpia el formulario para poder cargar una auditoría nueva, sin tener que
+// recargar la página. Importante: NO borra los datos guardados en "⚙️ Mis
+// datos" (empresa, técnico, RUT técnico, correo adicional) porque esos son
+// siempre los mismos para el técnico, auditoría tras auditoría.
+function reiniciarFormularioAuditoria() {
+  const form = document.getElementById("form-informe");
+  if (!form) return;
+
+  const tipoActividad = document.getElementById("tipo_actividad");
+  if (tipoActividad) tipoActividad.value = "";
+
+  const cliente = document.getElementById("cliente");
+  if (cliente) cliente.value = "";
+
+  const rutCliente = document.getElementById("rut_cliente");
+  if (rutCliente) {
+    rutCliente.value = "";
+    rutCliente.classList.remove("input-error");
+  }
+  const rutError = document.getElementById("rut-error");
+  if (rutError) rutError.style.display = "none";
+
+  const direccion = document.getElementById("direccion");
+  if (direccion) direccion.value = "";
+
+  const region = document.getElementById("region");
+  if (region) {
+    region.value = "";
+    region.dispatchEvent(new Event("change"));
+  }
+
+  const observacion = document.getElementById("observacion");
+  if (observacion) observacion.value = "";
+
+  // Se borran todas las fotos de la auditoría anterior y se deja un slot
+  // nuevo y vacío, listo para la próxima.
+  const contenedorFotos = document.getElementById("fotos-container");
+  if (contenedorFotos) contenedorFotos.innerHTML = "";
+  agregarFotoSlot();
+
+  // La ubicación se vuelve a buscar sola, porque la próxima auditoría puede
+  // ser en otro lugar distinto.
+  const inputLat = document.getElementById("ubicacion_lat");
+  const inputLng = document.getElementById("ubicacion_lng");
+  if (inputLat) inputLat.value = "";
+  if (inputLng) inputLng.value = "";
+  inicializarUbicacion();
+
+  const estadoEnvio = document.getElementById("estado-envio");
+  if (estadoEnvio) estadoEnvio.remove();
+
+  form.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (tipoActividad) tipoActividad.focus();
 }
 
 function descargarComoArchivo(blob, nombreArchivo) {
@@ -635,11 +701,19 @@ async function actualizarPanelPendientes() {
           </div>`;
       }
       if (registro.estado === "error") {
+        // Un informe queda en "error" cuando el servidor rechazó los datos
+        // guardados (por ejemplo, el RUT no se guardó bien en este celular).
+        // Reintentar no sirve de nada en este caso: el dato guardado es el
+        // mismo siempre, así que va a fallar de nuevo. Por eso este ítem NO
+        // se reintenta solo ni con el botón "Reintentar ahora" (solo
+        // reintenta los que todavía dicen "pendiente"): hay que descartarlo
+        // y cargar esa auditoría de nuevo a mano.
         return `
           <div class="pendiente-item">
             <div class="pendiente-info">
               <strong>⚠️ ${registro.resumen}</strong>
               <span class="correo-chico">No se pudo generar: ${registro.mensajeError || "error desconocido"}</span>
+              <span class="correo-chico">Este informe no se puede reintentar: tocá la ✕ para descartarlo y, si hace falta, cargá esa auditoría de nuevo desde cero.</span>
             </div>
             <button type="button" class="btn-pendiente-descartar" data-id="${registro.id}">✕</button>
           </div>`;
