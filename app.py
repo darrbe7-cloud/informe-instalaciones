@@ -48,7 +48,7 @@ APP_DIR = os.path.dirname(os.path.abspath(__file__))
 # Cantidad máxima de fotos que se pueden agregar a una auditoría. El
 # formulario arma los campos de cada foto como foto_1, foto_2, ... foto_N y
 # su glosa (descripción de a qué corresponde) como glosa_1, glosa_2, ...
-# Si cambiás este número, también hay que actualizarlo en static/app.js
+# Si cambias este número, también hay que actualizarlo en static/app.js
 # (constante MAX_FOTOS) y en el texto de ayuda de templates/index.html.
 MAX_FOTOS = 10
 
@@ -71,7 +71,7 @@ EMAIL_DISPLAY_NAME = os.environ.get("EMAIL_DISPLAY_NAME", "Informes de Auditorí
 EMAIL_DESTINO_FIJO = os.environ.get("EMAIL_DESTINO_FIJO", "auditoriastuves@tuves.com").strip()
 
 # Opciones válidas para el desplegable "Tipo de actividad" del formulario.
-# Si cambiás esta lista, actualizá también el <select> en templates/index.html.
+# Si cambias esta lista, actualiza también el <select> en templates/index.html.
 TIPOS_ACTIVIDAD = [
     "Instalación",
     "Reparación",
@@ -545,12 +545,12 @@ def generar_pdf_endpoint():
         ubicacion_gps = None
 
     if not rut_cliente:
-        return jsonify({"error": "Tenés que completar el RUT del cliente."}), 400
+        return jsonify({"error": "Tienes que completar el RUT del cliente."}), 400
 
     if not rut_valido(rut_cliente):
         return jsonify(
             {
-                "error": "El RUT del cliente no es válido. Revisá que esté bien escrito, "
+                "error": "El RUT del cliente no es válido. Revisa que esté bien escrito, "
                 "incluyendo el dígito verificador (ej: 12.345.678-5)."
             }
         ), 400
@@ -562,7 +562,7 @@ def generar_pdf_endpoint():
     rut_cliente = formatear_rut(rut_cliente)
 
     if not tipo_actividad:
-        return jsonify({"error": "Tenés que elegir el tipo de actividad."}), 400
+        return jsonify({"error": "Tienes que elegir el tipo de actividad."}), 400
 
     if tipo_actividad not in TIPOS_ACTIVIDAD:
         return jsonify({"error": "El tipo de actividad elegido no es válido."}), 400
@@ -571,7 +571,7 @@ def generar_pdf_endpoint():
         return jsonify(
             {
                 "error": "El RUT del técnico guardado en tu configuración no es válido. "
-                'Tocá "⚙️ Mis datos" arriba y revisalo.'
+                'Toca "⚙️ Mis datos" arriba y revísalo.'
             }
         ), 400
 
@@ -584,7 +584,7 @@ def generar_pdf_endpoint():
             {
                 "error": "El correo adicional guardado en tu configuración no es válido ("
                 + ", ".join(correos_adicionales_invalidos)
-                + "). Tocá \"⚙️ Mis datos\" arriba y revisalo."
+                + "). Toca \"⚙️ Mis datos\" arriba y revísalo."
             }
         ), 400
 
@@ -614,7 +614,7 @@ def generar_pdf_endpoint():
         ), 400
 
     if not fotos:
-        return jsonify({"error": "Agregá al menos una foto a la auditoría antes de generar el PDF."}), 400
+        return jsonify({"error": "Agrega al menos una foto a la auditoría antes de generar el PDF."}), 400
 
     pdf_bytes = generar_pdf(
         tecnico,
