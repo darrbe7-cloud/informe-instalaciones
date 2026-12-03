@@ -679,6 +679,15 @@ async function actualizarPanelPendientes() {
 
   registros.sort((a, b) => a.creado - b.creado);
   const sinEnviar = registros.filter((r) => r.estado === "pendiente").length;
+  const conError = registros.filter((r) => r.estado === "error").length;
+
+  // Si quedaron varios informes atascados en error (por ejemplo, de pruebas
+  // viejas con datos mal guardados), es muy lento ir tocando la ✕ uno por
+  // uno. Este botón los descarta todos juntos de una sola vez.
+  const filaDescartarErrores =
+    conError > 1
+      ? `<button type="button" class="btn-agregar-foto" id="btn-descartar-errores" style="margin-top:10px;">🗑️ Descartar los ${conError} informes con error</button>`
+      : "";
 
   const avisosPermitidos = "Notification" in window && Notification.permission === "granted";
   const filaAvisos =
@@ -734,6 +743,7 @@ async function actualizarPanelPendientes() {
     <p class="hint">Se guardaron en este celular porque no había conexión al generarlos. Se mandan solos apenas haya señal; no hace falta volver a sacar las fotos.</p>
     ${filas}
     <button type="button" class="btn-agregar-foto" id="btn-reintentar-pendientes" style="margin-top:10px;">🔄 Reintentar ahora</button>
+    ${filaDescartarErrores}
     ${filaAvisos}
   `;
   panel.style.display = "block";
@@ -744,6 +754,18 @@ async function actualizarPanelPendientes() {
       actualizarPanelPendientes();
     });
   });
+
+  const btnDescartarErrores = document.getElementById("btn-descartar-errores");
+  if (btnDescartarErrores) {
+    btnDescartarErrores.addEventListener("click", async () => {
+      const registrosActuales = await listarInformesPendientes();
+      const idsConError = registrosActuales.filter((r) => r.estado === "error").map((r) => r.id);
+      for (const id of idsConError) {
+        await eliminarInformePendiente(id);
+      }
+      actualizarPanelPendientes();
+    });
+  }
 
   panel.querySelectorAll(".btn-pendiente-compartir").forEach((boton) => {
     boton.addEventListener("click", async () => {
