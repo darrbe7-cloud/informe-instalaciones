@@ -953,7 +953,10 @@ function inicializarConfig() {
         alert("Revisá el RUT del técnico: el dígito verificador no es válido.");
         return;
       }
-      if (campoRut) campoRut.classList.remove("input-error");
+      if (campoRut) {
+        campoRut.classList.remove("input-error");
+        campoRut.value = formatearRut(rutTecnico);
+      }
       if (errorRut) errorRut.style.display = "none";
 
       const invalidos = correosAdicionalesInvalidos(correoAdicional);
@@ -964,7 +967,9 @@ function inicializarConfig() {
         return;
       }
 
-      const config = { empresa, tecnico, rut_tecnico: rutTecnico, correo_adicional: correoAdicional };
+      // Se guarda ya formateado (con puntos y guión), para que se vea
+      // prolijo en el PDF sin importar cómo lo haya tipeado el técnico.
+      const config = { empresa, tecnico, rut_tecnico: formatearRut(rutTecnico), correo_adicional: correoAdicional };
       guardarConfig(config);
       aplicarConfigAlFormulario(config);
       cerrarConfigModal();
@@ -1051,6 +1056,29 @@ function rutValido(rut) {
   return calcularDvRut(cuerpo) === dv;
 }
 
+// Devuelve el RUT con el formato chileno de siempre (puntos + guión), sin
+// importar cómo se haya tipeado (con o sin puntos, con o sin guión). Se usa
+// para prolijar el campo apenas el técnico termina de escribir el RUT, así
+// se ve igual que en el PDF y el correo (el servidor hace lo mismo del lado
+// de atrás, por las dudas). Si el valor no alcanza a tener cuerpo + dígito
+// verificador, se devuelve tal cual estaba (no hay nada que formatear).
+function formatearRut(rut) {
+  const limpio = limpiarRut(rut);
+  if (limpio.length < 2) return rut;
+  const cuerpo = limpio.slice(0, -1);
+  const dv = limpio.slice(-1);
+  if (!/^\d+$/.test(cuerpo)) return rut;
+
+  let cuerpoConPuntos = "";
+  for (let i = cuerpo.length - 1, contador = 0; i >= 0; i--, contador++) {
+    cuerpoConPuntos = cuerpo[i] + cuerpoConPuntos;
+    if (contador % 3 === 2 && i !== 0) {
+      cuerpoConPuntos = "." + cuerpoConPuntos;
+    }
+  }
+  return `${cuerpoConPuntos}-${dv}`;
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   const form = document.getElementById("form-informe");
   const boton = document.getElementById("btn-enviar");
@@ -1084,7 +1112,15 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   if (rutInput) {
-    rutInput.addEventListener("blur", validarRutEnPantalla);
+    rutInput.addEventListener("blur", () => {
+      // Si quedó válido, se reformatea con puntos y guión apenas el técnico
+      // termina de escribirlo (sin importar cómo lo haya tipeado), para que
+      // se vea prolijo y quede igual que en el PDF y el correo.
+      if (rutValido(rutInput.value)) {
+        rutInput.value = formatearRut(rutInput.value);
+      }
+      validarRutEnPantalla();
+    });
     rutInput.addEventListener("input", () => {
       // mientras escribe, si ya estaba marcado como error, revalida en vivo
       if (rutInput.classList.contains("input-error")) validarRutEnPantalla();
