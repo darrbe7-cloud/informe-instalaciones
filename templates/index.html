@@ -20,7 +20,7 @@
 
   <main>
     <p class="subtitulo-app">
-      Completá los datos del cliente, sacá hasta {{ max_fotos }} fotos de la auditoría (con su descripción) y generá
+      Completa los datos del cliente, saca hasta {{ max_fotos }} fotos de la auditoría (con su descripción) y genera
       el PDF para compartirlo por WhatsApp, Telegram, Gmail o la app que prefieras. Además, siempre se manda
       automáticamente una copia por correo.
     </p>
@@ -63,7 +63,7 @@
 
         <label for="rut_cliente">RUT del cliente</label>
         <input type="text" id="rut_cliente" name="rut_cliente" placeholder="Ej: 12.345.678-5" required />
-        <span class="error-msg" id="rut-error" style="display:none">El RUT no es válido. Revisá el dígito verificador.</span>
+        <span class="error-msg" id="rut-error" style="display:none">El RUT no es válido. Revisa el dígito verificador.</span>
 
         <label for="direccion">Dirección</label>
         <input type="text" id="direccion" name="direccion" placeholder="Calle y número" />
@@ -93,7 +93,7 @@
       <section class="card">
         <h2>Informe final de la auditoría</h2>
         <label for="observacion">Observaciones / informe final</label>
-        <textarea id="observacion" name="observacion" rows="5" placeholder="Describí cómo quedó la instalación, cualquier detalle relevante, pendientes, etc."></textarea>
+        <textarea id="observacion" name="observacion" rows="5" placeholder="Describe cómo quedó la instalación, cualquier detalle relevante, pendientes, etc."></textarea>
       </section>
 
       <button type="submit" class="btn-principal" id="btn-enviar">Generar PDF y compartir</button>
@@ -127,7 +127,7 @@
 
       <label for="config_rut_tecnico">RUT del técnico</label>
       <input type="text" id="config_rut_tecnico" placeholder="Ej: 12.345.678-5" />
-      <span class="error-msg" id="config-rut-error" style="display:none">El RUT no es válido. Revisá el dígito verificador.</span>
+      <span class="error-msg" id="config-rut-error" style="display:none">El RUT no es válido. Revisa el dígito verificador.</span>
 
       <label for="config_correo_adicional">Correo(s) adicionales para recibir copia (opcional)</label>
       <input type="text" id="config_correo_adicional" placeholder="Ej: juan@tuves.com, maria@tuves.com" />
