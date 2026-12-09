@@ -20,6 +20,7 @@ import io
 import os
 import re
 import smtplib
+import threading
 from datetime import datetime
 from email.message import EmailMessage
 
@@ -55,6 +56,22 @@ MAX_FOTOS = 10
 app = Flask(__name__)
 app.secret_key = os.environ.get("FLASK_SECRET_KEY", "cambia-esto-en-produccion")
 app.config["MAX_CONTENT_LENGTH"] = 35 * 1024 * 1024  # 35 MB por envío (hasta MAX_FOTOS fotos)
+
+# Lado más largo (en píxeles) al que se achica cualquier foto antes de
+# procesarla. El servidor de Render donde corre esta app tiene poca memoria
+# (512 MB). Si varios técnicos generan informes al mismo tiempo, o alguna
+# foto llega más grande de lo esperado (por ejemplo, si el celular no
+# respetó el límite de resolución de la cámara), procesar varias fotos
+# grandes a la vez puede agotar esa memoria y hacer que el servidor se
+# reinicie solo (eso es lo que generaba los errores "502 Bad Gateway").
+# Achicar acá, como resguardo del lado del servidor, evita ese problema sin
+# perder nitidez perceptible en el PDF.
+MAX_LADO_FOTO_PX = 1600
+
+# Cuántos informes puede estar generando el servidor al mismo tiempo. Si
+# llegan más pedidos que este número al mismo tiempo, los que sobran esperan
+# su turno en vez de competir todos a la vez por la poca memoria disponible.
+LIMITE_GENERACIONES_SIMULTANEAS = threading.Semaphore(2)
 
 # --- Envío automático de correo con cada informe generado ------------------
 # El servidor manda SIEMPRE una copia del PDF a EMAIL_DESTINO_FIJO, usando la
@@ -260,16 +277,26 @@ def index():
 
 
 def preparar_imagen(file_storage):
-    """Corrige la orientación EXIF (fotos de celular) y devuelve bytes JPEG listos para el PDF."""
+    """Corrige la orientación EXIF (fotos de celular) y devuelve bytes JPEG listos para el PDF.
+
+    Además achica la foto si su lado más largo supera MAX_LADO_FOTO_PX, como
+    resguardo para que el servidor no se quede sin memoria al procesar varias
+    fotos grandes al mismo tiempo (ver el comentario junto a esa constante).
+    """
     imagen = Image.open(file_storage.stream)
     imagen = ImageOps.exif_transpose(imagen)  # corrige fotos "acostadas"
     if imagen.mode != "RGB":
         imagen = imagen.convert("RGB")
 
+    if max(imagen.size) > MAX_LADO_FOTO_PX:
+        imagen.thumbnail((MAX_LADO_FOTO_PX, MAX_LADO_FOTO_PX), Image.LANCZOS)
+
     buffer = io.BytesIO()
     imagen.save(buffer, format="JPEG", quality=85, optimize=True)
     buffer.seek(0)
-    return buffer, imagen.size
+    tam = imagen.size
+    imagen.close()
+    return buffer, tam
 
 
 def generar_pdf(
@@ -588,48 +615,69 @@ def generar_pdf_endpoint():
             }
         ), 400
 
-    fotos = []
-    sin_glosa = []
-    for i in range(1, MAX_FOTOS + 1):
-        archivo = request.files.get(f"foto_{i}")
-        glosa = request.form.get(f"glosa_{i}", "").strip()
-
-        if not archivo or not archivo.filename:
-            continue
-
-        if not glosa:
-            sin_glosa.append(i)
-            continue
-
-        buffer, tam = preparar_imagen(archivo)
-        fotos.append((glosa, buffer, tam))
-
-    if sin_glosa:
+    # Procesar fotos y armar el PDF es lo que más memoria usa de todo este
+    # pedido. Si varios técnicos generan informes justo al mismo tiempo, se
+    # limita cuántos de estos pedidos "pesados" se procesan a la vez (ver
+    # LIMITE_GENERACIONES_SIMULTANEAS), para no agotar la poca memoria que
+    # tiene el servidor. Si ya hay demasiados en curso, este pedido espera un
+    # ratito su turno; si ni así consigue lugar, se le avisa al técnico que
+    # pruebe de nuevo en unos segundos, en vez de arriesgarse a que el
+    # servidor entero se quede sin memoria y se reinicie (eso era lo que
+    # generaba los errores "502 Bad Gateway").
+    adquirido = LIMITE_GENERACIONES_SIMULTANEAS.acquire(timeout=25)
+    if not adquirido:
         return jsonify(
             {
-                "error": "Falta indicar la glosa (a qué corresponde) de la foto "
-                + ", ".join(str(n) for n in sin_glosa)
-                + "."
+                "error": "El servidor está generando varios informes al mismo tiempo ahora mismo. "
+                "Esperá unos segundos y tocá de nuevo \"Generar PDF y compartir\"."
             }
-        ), 400
+        ), 503
 
-    if not fotos:
-        return jsonify({"error": "Agrega al menos una foto a la auditoría antes de generar el PDF."}), 400
+    try:
+        fotos = []
+        sin_glosa = []
+        for i in range(1, MAX_FOTOS + 1):
+            archivo = request.files.get(f"foto_{i}")
+            glosa = request.form.get(f"glosa_{i}", "").strip()
 
-    pdf_bytes = generar_pdf(
-        tecnico,
-        rut_tecnico,
-        empresa,
-        tipo_actividad,
-        cliente,
-        rut_cliente,
-        direccion,
-        comuna,
-        region,
-        ubicacion_gps,
-        fotos,
-        observacion,
-    )
+            if not archivo or not archivo.filename:
+                continue
+
+            if not glosa:
+                sin_glosa.append(i)
+                continue
+
+            buffer, tam = preparar_imagen(archivo)
+            fotos.append((glosa, buffer, tam))
+
+        if sin_glosa:
+            return jsonify(
+                {
+                    "error": "Falta indicar la glosa (a qué corresponde) de la foto "
+                    + ", ".join(str(n) for n in sin_glosa)
+                    + "."
+                }
+            ), 400
+
+        if not fotos:
+            return jsonify({"error": "Agrega al menos una foto a la auditoría antes de generar el PDF."}), 400
+
+        pdf_bytes = generar_pdf(
+            tecnico,
+            rut_tecnico,
+            empresa,
+            tipo_actividad,
+            cliente,
+            rut_cliente,
+            direccion,
+            comuna,
+            region,
+            ubicacion_gps,
+            fotos,
+            observacion,
+        )
+    finally:
+        LIMITE_GENERACIONES_SIMULTANEAS.release()
 
     # El asunto del correo y el nombre del PDF descargado usan el mismo
     # formato (RUT del cliente + región), para que sea fácil relacionar un
